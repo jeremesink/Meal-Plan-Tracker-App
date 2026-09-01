@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="cloud" cx="34%" cy="24%" r="78%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.54" stop-color="#e9f6ff"/>
+      <stop offset="1" stop-color="#aa3bff"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#cloud)"/>
+  <circle cx="256" cy="256" r="132" fill="none" stroke="rgba(255,255,255,.78)" stroke-width="34"/>
+  <path d="M256 124a132 132 0 0 1 124 87" fill="none" stroke="#aa3bff" stroke-width="34" stroke-linecap="round"/>
+  <path d="M180 276h152M204 336h104" fill="none" stroke="#08060d" stroke-width="28" stroke-linecap="round"/>
+</svg>

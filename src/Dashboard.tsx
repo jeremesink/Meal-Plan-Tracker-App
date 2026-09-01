@@ -1,0 +1,504 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  addNormalPlanToToday,
+  addPlannedMeal,
+  getFoodItems,
+  getNormalPlanIds,
+  getPlannedMeals,
+  getTargetCalories,
+  removePlannedMeal,
+  saveFoodLog,
+  setTargetCalories,
+  type FoodItem,
+  type PlannedMeal,
+} from "./store";
+
+function sumMeals(meals: PlannedMeal[]) {
+  return meals.reduce(
+    (totals, meal) => ({
+      calories: totals.calories + meal.calories,
+      protein: totals.protein + meal.protein,
+      carbs: totals.carbs + meal.carbs,
+      fat: totals.fat + meal.fat,
+    }),
+    { calories: 0, protein: 0, carbs: 0, fat: 0 }
+  );
+}
+
+function polarSlice(percent: number) {
+  const safePercent = Number.isFinite(percent) ? percent : 0;
+  return `${Math.max(0, Math.min(100, safePercent))}%`;
+}
+
+export default function Dashboard() {
+  const [foods, setFoods] = useState<FoodItem[]>(getFoodItems);
+  const [meals, setMeals] = useState<PlannedMeal[]>(getPlannedMeals);
+  const [normalPlanIds, setNormalPlanIds] = useState<string[]>(getNormalPlanIds);
+  const [target, setTarget] = useState(getTargetCalories);
+
+  const [cheatItem, setCheatItem] = useState({
+    name: "",
+    calories: 0,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+  });
+
+  // Collapsed by default
+  const [cheatOpen, setCheatOpen] = useState(false);
+
+  useEffect(() => {
+    function handleUpdate() {
+      setFoods(getFoodItems());
+      setMeals(getPlannedMeals());
+      setNormalPlanIds(getNormalPlanIds());
+      setTarget(getTargetCalories());
+    }
+
+    window.addEventListener("meal-plan-updated", handleUpdate);
+
+    return () =>
+      window.removeEventListener("meal-plan-updated", handleUpdate);
+  }, []);
+
+  const totals = useMemo(() => sumMeals(meals), [meals]);
+
+  const projectedTotals = {
+    calories: totals.calories + (Number(cheatItem.calories) || 0),
+    protein: totals.protein + (Number(cheatItem.protein) || 0),
+    carbs: totals.carbs + (Number(cheatItem.carbs) || 0),
+    fat: totals.fat + (Number(cheatItem.fat) || 0),
+  };
+
+  const caloriesLeft = target - projectedTotals.calories;
+
+  const caloriePercent = target
+    ? (totals.calories / target) * 100
+    : 0;
+
+  const macroTotal =
+    totals.protein + totals.carbs + totals.fat;
+
+  const proteinPercent = macroTotal
+    ? (totals.protein / macroTotal) * 100
+    : 33.33;
+
+  const carbsPercent = macroTotal
+    ? (totals.carbs / macroTotal) * 100
+    : 33.33;
+
+  function updateTarget(delta: number) {
+    const nextTarget = target + delta;
+    setTarget(nextTarget);
+    setTargetCalories(nextTarget);
+  }
+
+  function handleSaveFoodLog() {
+    saveFoodLog();
+    alert("Today's food log saved!");
+  }
+
+  function resetFoodLog() {
+    setMeals([]);
+    localStorage.setItem(
+      "meal_tracker_daily_plan",
+      JSON.stringify([])
+    );
+
+    window.dispatchEvent(
+      new Event("meal-plan-updated")
+    );
+  }
+
+  return (
+    <section className="dashboard-grid">
+
+      {/* Gauges */}
+      <div className="gauge-row">
+
+        {/* Calories gauge */}
+        <article className="gauge-card glider">
+          <div
+            className="donut-gauge"
+            style={{
+              background: `conic-gradient(
+                var(--accent)
+                ${polarSlice(caloriePercent)},
+                rgba(255,255,255,.3) 0
+              )`,
+            }}
+            aria-label={`${Math.round(
+              caloriePercent
+            )} percent of calorie target`}
+          >
+            <div className="target-dial">
+
+              <button
+                onClick={() => updateTarget(50)}
+                aria-label="Increase target calories"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14" />
+                  <path d="M5 12h14" />
+                </svg>
+              </button>
+
+              <strong>{target}</strong>
+
+              <button
+                onClick={() => updateTarget(-50)}
+                aria-label="Decrease target calories"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14" />
+                </svg>
+              </button>
+
+            </div>
+          </div>
+
+          <div className="gauge-caption">
+            <span>Calories</span>
+            <strong>{totals.calories}</strong>
+          </div>
+        </article>
+
+        {/* Macros gauge */}
+        <article className="gauge-card glider delay">
+          <div
+            className="macro-pie"
+            style={{
+              background: `conic-gradient(
+                var(--protein) 0 ${polarSlice(proteinPercent)},
+                var(--carbs)
+                ${polarSlice(proteinPercent)}
+                ${polarSlice(proteinPercent + carbsPercent)},
+                var(--fat)
+                ${polarSlice(proteinPercent + carbsPercent)}
+                100%
+              )`,
+            }}
+            aria-label="Daily macros pie chart"
+          />
+
+          <div className="macro-legend">
+            <span>
+              <i className="protein" />
+              P {totals.protein}g
+            </span>
+
+            <span>
+              <i className="carbs" />
+              C {totals.carbs}g
+            </span>
+
+            <span>
+              <i className="fat" />
+              F {totals.fat}g
+            </span>
+          </div>
+        </article>
+      </div>
+
+      {/* Planner tools */}
+      <div className="planner-tools glider slow">
+
+        <label>
+          <span>Add to today</span>
+
+          <select
+            defaultValue=""
+            onChange={(event) => {
+              if (!event.currentTarget.value) return;
+
+              addPlannedMeal(
+                event.currentTarget.value
+              );
+
+              event.currentTarget.value = "";
+            }}
+          >
+            <option value="" disabled>
+              Choose a saved food
+            </option>
+
+            {foods.map((food) => (
+              <option
+                key={food.id}
+                value={food.id}
+              >
+                {food.name} - {food.calories} cal
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <button
+          className="secondary-btn"
+          onClick={addNormalPlanToToday}
+          disabled={normalPlanIds.length === 0}
+        >
+          Normal meal plan
+        </button>
+
+      </div>
+
+      {/* Cheat calculator */}
+      <div className="cheat-calculator glider">
+
+        {/* Clickable collapsed header */}
+        <button
+          type="button"
+          className="panel-copy compact cheat-toggle"
+          onClick={() => setCheatOpen((open) => !open)}
+          aria-expanded={cheatOpen}
+        >
+          <p className="section-label">
+            Cheat calculator
+          </p>
+
+          <h2>
+            {cheatOpen
+              ? "Make room for it"
+              : "Tap to expand"}
+          </h2>
+
+          <span
+            className="cheat-toggle-icon"
+            aria-hidden="true"
+          >
+            {cheatOpen ? "−" : "+"}
+          </span>
+        </button>
+
+        {/* Expanded calculator */}
+        {cheatOpen && (
+          <>
+            <div className="cheat-grid">
+
+              <label className="wide-field">
+                <span>Item</span>
+
+                <input
+                  value={cheatItem.name}
+                  onChange={(event) => {
+                    setCheatItem({
+                      ...cheatItem,
+                      name: event.target.value,
+                    });
+                  }}
+                  placeholder="Candy bar"
+                />
+              </label>
+
+              <label>
+                <span>Calories</span>
+
+                <input
+                  value={cheatItem.calories || ""}
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  onChange={(event) => {
+                    setCheatItem({
+                      ...cheatItem,
+                      calories: Math.max(
+                        0,
+                        Number(event.target.value) || 0
+                      ),
+                    });
+                  }}
+                  placeholder="250"
+                />
+              </label>
+
+              <label>
+                <span>Protein</span>
+
+                <input
+                  value={cheatItem.protein || ""}
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  onChange={(event) => {
+                    setCheatItem({
+                      ...cheatItem,
+                      protein: Math.max(
+                        0,
+                        Number(event.target.value) || 0
+                      ),
+                    });
+                  }}
+                  placeholder="4g"
+                />
+              </label>
+
+              <label>
+                <span>Carbs</span>
+
+                <input
+                  value={cheatItem.carbs || ""}
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  onChange={(event) => {
+                    setCheatItem({
+                      ...cheatItem,
+                      carbs: Math.max(
+                        0,
+                        Number(event.target.value) || 0
+                      ),
+                    });
+                  }}
+                  placeholder="31g"
+                />
+              </label>
+
+              <label>
+                <span>Fat</span>
+
+                <input
+                  value={cheatItem.fat || ""}
+                  type="number"
+                  min="0"
+                  inputMode="numeric"
+                  onChange={(event) => {
+                    setCheatItem({
+                      ...cheatItem,
+                      fat: Math.max(
+                        0,
+                        Number(event.target.value) || 0
+                      ),
+                    });
+                  }}
+                  placeholder="12g"
+                />
+              </label>
+
+            </div>
+
+            <div className="cheat-readout">
+
+              <strong
+                className={
+                  caloriesLeft < 0
+                    ? "over"
+                    : ""
+                }
+              >
+                {Math.abs(caloriesLeft)} calories{" "}
+                {caloriesLeft < 0
+                  ? "over"
+                  : "left"}
+              </strong>
+
+              <span>
+                With{" "}
+                {cheatItem.name.trim() ||
+                  "that item"}
+                : {projectedTotals.calories} cal,
+                {" "}P {projectedTotals.protein}g,
+                {" "}C {projectedTotals.carbs}g,
+                {" "}F {projectedTotals.fat}g.
+              </span>
+
+              <span>
+                {caloriesLeft < 0
+                  ? `Trim ${Math.abs(
+                      caloriesLeft
+                    )} calories from another tile to stay under ${target}.`
+                  : `You can fit it and still keep ${caloriesLeft} calories available today.`}
+              </span>
+
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Save / Reset buttons */}
+      <div
+        className="food-log-actions glider slow"
+        style={{ display: "flex", gap: "12px" }}
+      >
+
+        <button 
+          className="save-btn" 
+          onClick={handleSaveFoodLog}
+        >
+          Save Food Log
+        </button>
+        
+        <button
+          className="save-btn"
+          onClick={resetFoodLog}
+        >
+          Reset Food Log
+        </button>
+
+      </div>
+
+      {/* Meal tiles */}
+      <div className="meal-tiles">
+
+        {meals.length === 0 && (
+          <p className="empty-state glider">
+            Foods selected from the dropdown will glide here.
+          </p>
+        )}
+
+        {meals.map((meal, index) => (
+          <article
+            className="meal-tile glider"
+            key={`${meal.id}-${meal.plannedAt}-${index}`}
+            style={{
+              animationDelay: `${index * 90}ms`,
+            }}
+          >
+
+            <div>
+              <h3>{meal.name}</h3>
+              <p>{meal.calories} calories</p>
+            </div>
+
+            <div className="macro-strip">
+              <span>
+                {meal.protein}g protein
+              </span>
+
+              <span>
+                {meal.carbs}g carbs
+              </span>
+
+              <span>
+                {meal.fat}g fat
+              </span>
+            </div>
+
+            <button
+              onClick={() =>
+                removePlannedMeal(index)
+              }
+              aria-label={`Remove ${meal.name}`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+
+          </article>
+        ))}
+
+      </div>
+    </section>
+  );
+}
