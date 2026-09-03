@@ -165,7 +165,7 @@ export default function Dashboard() {
 
           <div className="gauge-caption">
             <span>Calories Left</span>
-            <strong>{Math.max(0, target - totals.calories)}</strong>
+            <strong>{Math.max(0, Math.round(target - totals.calories)).toLocaleString()}</strong>
           </div>
         </article>
 

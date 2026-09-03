@@ -6,9 +6,11 @@ import Timeline from "./Timeline";
 import Data from "./Data";
 import {
   addFoodItem,
+  deleteFoodItem,
   getFoodItems,
   getNormalPlanIds,
   toggleNormalPlanItem,
+  updateFoodItem,
   type FoodItem,
 } from "./store";
 import "./style.css";
@@ -34,6 +36,8 @@ export default function App() {
   const [savedPulse, setSavedPulse] = useState(0);
   const [foods, setFoods] = useState<FoodItem[]>(getFoodItems);
   const [normalPlanIds, setNormalPlanIds] = useState<string[]>(getNormalPlanIds);
+  const [editingFoodId, setEditingFoodId] = useState<string | null>(null);
+  const [editFood, setEditFood] = useState<FoodItem | null>(null);
   const page = pageFromPath(location.pathname);
 
   useEffect(() => {
@@ -57,6 +61,54 @@ export default function App() {
 
     if (nextIndex >= 0 && nextIndex < pages.length) {
       showPage(pages[nextIndex]);
+    }
+  }
+
+  function startEditing(food: FoodItem) {
+    setEditingFoodId(food.id);
+    setEditFood({ ...food });
+  }
+
+  function cancelEditing() {
+    setEditingFoodId(null);
+    setEditFood(null);
+  }
+
+  function saveEdit() {
+    if (!editFood) return;
+
+    if (!editFood.name.trim()) return;
+
+    updateFoodItem(editFood.id, {
+      name: editFood.name.trim(),
+      servingSize: editFood.servingSize.trim(),
+      calories: Math.max(0, Number(editFood.calories) || 0),
+      fat: Math.max(0, Number(editFood.fat) || 0),
+      carbs: Math.max(0, Number(editFood.carbs) || 0),
+      protein: Math.max(0, Number(editFood.protein) || 0),
+      fiber: Math.max(0, Number(editFood.fiber) || 0),
+      sugar: Math.max(0, Number(editFood.sugar) || 0),
+    });
+
+    setEditingFoodId(null);
+    setEditFood(null);
+  }
+
+  function handleDeleteFood(foodId: string) {
+    const food = foods.find((item) => item.id === foodId);
+
+    if (!food) return;
+
+    const confirmed = window.confirm(
+      `Delete "${food.name}" from your saved foods?`
+    );
+
+    if (!confirmed) return;
+
+    deleteFoodItem(foodId);
+
+    if (editingFoodId === foodId) {
+      cancelEditing();
     }
   }
 
@@ -210,6 +262,220 @@ export default function App() {
                 Add food
               </button>
             </form>
+          </section>
+        )}
+
+        {page === "intake" && (
+          <section className="saved-foods-panel glider slow">
+            <div className="panel-copy">
+              <p className="section-label">Your food library</p>
+              <h2>Saved Foods</h2>
+            </div>
+
+            <div className="saved-food-list">
+              {foods.length === 0 && (
+                <p className="empty-copy">
+                  Foods you add above will appear here.
+                </p>
+              )}
+
+              {foods.map((food) => {
+                const isEditing = editingFoodId === food.id;
+
+                if (isEditing && editFood) {
+                  return (
+                    <article
+                      className="saved-food-card editing"
+                      key={food.id}
+                    >
+                      <div className="edit-food-grid">
+                        <label className="wide-field">
+                          <span>Food</span>
+                          <input
+                            value={editFood.name}
+                            onChange={(event) =>
+                              setEditFood({
+                                ...editFood,
+                                name: event.target.value,
+                              })
+                            }
+                          />
+                        </label>
+
+                        <label>
+                          <span>Serving Size</span>
+                          <input
+                            value={editFood.servingSize}
+                            onChange={(event) =>
+                              setEditFood({
+                                ...editFood,
+                                servingSize: event.target.value,
+                              })
+                            }
+                          />
+                        </label>
+
+                        <label>
+                          <span>Calories</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={editFood.calories}
+                            onChange={(event) =>
+                              setEditFood({
+                                ...editFood,
+                                calories: Number(event.target.value) || 0,
+                              })
+                            }
+                          />
+                        </label>
+
+                        <label>
+                          <span>Fat</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={editFood.fat}
+                            onChange={(event) =>
+                              setEditFood({
+                                ...editFood,
+                                fat: Number(event.target.value) || 0,
+                              })
+                            }
+                          />
+                        </label>
+
+                        <label>
+                          <span>Carbs</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={editFood.carbs}
+                            onChange={(event) =>
+                              setEditFood({
+                                ...editFood,
+                                carbs: Number(event.target.value) || 0,
+                              })
+                            }
+                          />
+                        </label>
+
+                        <label>
+                          <span>Protein</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={editFood.protein}
+                            onChange={(event) =>
+                              setEditFood({
+                                ...editFood,
+                                protein: Number(event.target.value) || 0,
+                              })
+                            }
+                          />
+                        </label>
+
+                        <label>
+                          <span>Fiber</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={editFood.fiber}
+                            onChange={(event) =>
+                              setEditFood({
+                                ...editFood,
+                                fiber: Number(event.target.value) || 0,
+                              })
+                            }
+                          />
+                        </label>
+
+                        <label>
+                          <span>Sugar</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            value={editFood.sugar}
+                            onChange={(event) =>
+                              setEditFood({
+                                ...editFood,
+                                sugar: Number(event.target.value) || 0,
+                              })
+                            }
+                          />
+                        </label>
+                      </div>
+
+                      <div className="saved-food-actions">
+                        <button
+                          type="button"
+                          className="save-btn"
+                          onClick={saveEdit}
+                        >
+                          Save Changes
+                        </button>
+
+                        <button
+                          type="button"
+                          className="secondary-btn"
+                          onClick={cancelEditing}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </article>
+                  );
+                }
+
+                return (
+                  <article
+                    className="saved-food-card"
+                    key={food.id}
+                  >
+                    <div className="saved-food-info">
+                      <h3>{food.name}</h3>
+
+                      <p>
+                        {food.servingSize || "Serving size not set"}
+                      </p>
+
+                      <div className="saved-food-macros">
+                        <span>{food.calories} cal</span>
+                        <span>F {food.fat}g</span>
+                        <span>C {food.carbs}g</span>
+                        <span>P {food.protein}g</span>
+                        <span>Fiber {food.fiber}g</span>
+                        <span>Sugar {food.sugar}g</span>
+                      </div>
+                    </div>
+                    <div className="saved-food-actions">
+                      <button
+                        type="button"
+                        className="secondary-btn"
+                        onClick={() => startEditing(food)}
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        type="button"
+                        className="secondary-btn delete-btn"
+                        onClick={() => handleDeleteFood(food.id)}
+                        aria-label={`Delete ${food.name}`}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           </section>
         )}
 

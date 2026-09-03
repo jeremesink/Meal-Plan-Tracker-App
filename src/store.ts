@@ -91,6 +91,42 @@ export function addFoodItem(item: Omit<FoodItem, "id" | "createdAt">) {
   broadcast();
 }
 
+export function updateFoodItem(
+  foodId: string,
+  updates: Partial<Omit<FoodItem, "id" | "createdAt">>
+) {
+  const foods = getFoodItems();
+
+  const next = foods.map((food) =>
+    food.id === foodId
+      ? {
+          ...food,
+          ...updates,
+        }
+      : food
+  );
+
+  localStorage.setItem(FOOD_KEY, JSON.stringify(next));
+  broadcast();
+}
+
+export function deleteFoodItem(foodId: string) {
+  const next = getFoodItems().filter((food) => food.id !== foodId);
+
+  localStorage.setItem(FOOD_KEY, JSON.stringify(next));
+
+  // Also remove it from the normal meal plan if it was selected there
+  const normalPlanIds = getNormalPlanIds();
+  const nextPlanIds = normalPlanIds.filter((id) => id !== foodId);
+
+  localStorage.setItem(
+    NORMAL_PLAN_KEY,
+    JSON.stringify(nextPlanIds)
+  );
+
+  broadcast();
+}
+
 export function getPlannedMeals(): PlannedMeal[] {
   return readJson<Partial<PlannedMeal>[]>(PLAN_KEY, []).map((meal) => ({
     ...normalizeFoodItem(meal),
