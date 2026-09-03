@@ -1,10 +1,13 @@
 export type FoodItem = {
   id: string;
   name: string;
+  servingSize: string;
   calories: number;
-  protein: number;
-  carbs: number;
   fat: number;
+  carbs: number;
+  protein: number;
+  fiber: number;
+  sugar: number;
   createdAt: string;
 };
 
@@ -63,10 +66,13 @@ function normalizeFoodItem(item: Partial<FoodItem>): FoodItem {
   return {
     id: item.id || createId(),
     name: String(item.name || "Untitled food"),
+    servingSize: String(item.servingSize || ""),
     calories: numeric(item.calories),
     protein: numeric(item.protein),
     carbs: numeric(item.carbs),
     fat: numeric(item.fat),
+    fiber: numeric(item.fiber),
+    sugar: numeric(item.sugar),
     createdAt: item.createdAt || new Date().toISOString(),
   };
 }

@@ -164,8 +164,8 @@ export default function Dashboard() {
           </div>
 
           <div className="gauge-caption">
-            <span>Calories</span>
-            <strong>{totals.calories}</strong>
+            <span>Calories Left</span>
+            <strong>{Math.max(0, target - totals.calories)}</strong>
           </div>
         </article>
 
@@ -463,12 +463,13 @@ export default function Dashboard() {
 
             <div>
               <h3>{meal.name}</h3>
+              <p>{meal.servingSize}</p>
               <p>{meal.calories} calories</p>
             </div>
 
             <div className="macro-strip">
               <span>
-                {meal.protein}g protein
+                {meal.fat}g fat
               </span>
 
               <span>
@@ -476,7 +477,15 @@ export default function Dashboard() {
               </span>
 
               <span>
-                {meal.fat}g fat
+                {meal.protein}g protein
+              </span>
+
+              <span>
+                {meal.fiber}g fiber
+              </span>
+
+              <span>
+                {meal.sugar}g sugar
               </span>
             </div>
 

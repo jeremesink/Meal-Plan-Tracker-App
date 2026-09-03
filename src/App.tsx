@@ -66,13 +66,15 @@ export default function App() {
     const name = String(data.get("name") || "").trim();
 
     if (!name) return;
-
     addFoodItem({
       name,
+      servingSize: String(data.get("servingSize") || "").trim(),
       calories: cleanNumber(data.get("calories")),
-      protein: cleanNumber(data.get("protein")),
-      carbs: cleanNumber(data.get("carbs")),
       fat: cleanNumber(data.get("fat")),
+      carbs: cleanNumber(data.get("carbs")),
+      protein: cleanNumber(data.get("protein")),
+      fiber: cleanNumber(data.get("fiber")),
+      sugar: cleanNumber(data.get("sugar")),
     });
 
     event.currentTarget.reset();
@@ -170,13 +172,18 @@ export default function App() {
               </label>
 
               <label>
+                <span>Serving Size</span>
+                <input name="servingSize" type="text" placeholder="4 ounces" />
+              </label>
+
+              <label>
                 <span>Calories</span>
                 <input name="calories" type="text" min="0" step="0.1" inputMode="decimal" placeholder="420" />
               </label>
 
               <label>
-                <span>Protein</span>
-                <input name="protein" type="text" min="0" step="0.1" inputMode="decimal" placeholder="28g" />
+                <span>Fat</span>
+                <input name="fat" type="text" min="0" step="0.1" inputMode="decimal" placeholder="11g" />
               </label>
 
               <label>
@@ -185,8 +192,18 @@ export default function App() {
               </label>
 
               <label>
-                <span>Fat</span>
-                <input name="fat" type="text" min="0" step="0.1" inputMode="decimal" placeholder="11g" />
+                <span>Protein</span>
+                <input name="protein" type="text" min="0" step="0.1" inputMode="decimal" placeholder="28g" />
+              </label>
+
+              <label>
+                <span>Fiber</span>
+                <input name="fiber" type="text" min="0" step="0.1" inputMode="decimal" placeholder="2g" />
+              </label>
+
+              <label>
+                <span>Sugar</span>
+                <input name="sugar" type="text" min="0" step="0.1" inputMode="decimal" placeholder="8g" />
               </label>
 
               <button className="save-btn" type="submit">
