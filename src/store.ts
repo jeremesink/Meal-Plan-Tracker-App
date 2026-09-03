@@ -30,12 +30,25 @@ export type FoodLogEntry = {
   meals: PlannedMeal[];
 };
 
+export type DailyLog = {
+  date: string;
+  meals: PlannedMeal[];
+  totals: { calories: number; protein: number; carbs: number; fat: number };
+  water: number;
+  waterGoal: number;
+};
+
 const FOOD_KEY = "meal_tracker_food_items";
 const PLAN_KEY = "meal_tracker_daily_plan";
 const TARGET_KEY = "meal_tracker_target_calories";
 const NORMAL_PLAN_KEY = "meal_tracker_normal_plan";
 const TIMELINE_KEY = "meal_tracker_timeline";
 const FOOD_LOG_KEY = "meal_tracker_food_logs";
+const WATER_KEY = "water_intake_ounces";
+const WATER_GOAL_KEY = "water_goal_ounces";
+const DEFAULT_WATER_GOAL = 80;
+const WATER_INCREMENT = 8;
+const DAILY_LOGS_KEY = "daily_logs";
 
 function readJson<T>(key: string, fallback: T): T {
   const raw = localStorage.getItem(key);
@@ -272,4 +285,60 @@ export function deleteFoodLog(date: string) {
   const next = getFoodLogs().filter((log) => log.date !== date);
   localStorage.setItem(FOOD_LOG_KEY, JSON.stringify(next));
   broadcast();
+}
+
+export function getWaterOunces(): number {
+  const stored = localStorage.getItem(WATER_KEY);
+  return stored ? Number(stored) : 0;
+}
+
+export function getWaterGoal(): number {
+  const stored = localStorage.getItem(WATER_GOAL_KEY);
+  return stored ? Number(stored) : DEFAULT_WATER_GOAL;
+}
+
+export function setWaterGoal(goal: number): void {
+  const safeGoal = Math.max(WATER_INCREMENT, goal);
+  localStorage.setItem(WATER_GOAL_KEY, String(safeGoal));
+  window.dispatchEvent(new Event("water-updated"));
+}
+
+export function addWaterIncrement(): number {
+  const current = getWaterOunces();
+  const goal = getWaterGoal();
+  const next = Math.min(current + WATER_INCREMENT, goal);
+  localStorage.setItem(WATER_KEY, String(next));
+  window.dispatchEvent(new Event("water-updated"));
+  return next;
+}
+
+export function undoWaterIncrement(): number {
+  const current = getWaterOunces();
+  const next = Math.max(current - WATER_INCREMENT, 0);
+  localStorage.setItem(WATER_KEY, String(next));
+  window.dispatchEvent(new Event("water-updated"));
+  return next;
+}
+
+export function resetWater(): void {
+  localStorage.setItem(WATER_KEY, "0");
+  window.dispatchEvent(new Event("water-updated"));
+}
+
+export { WATER_INCREMENT };
+
+export function getDailyLogs(): Record<string, DailyLog> {
+  const stored = localStorage.getItem(DAILY_LOGS_KEY);
+  return stored ? JSON.parse(stored) : {};
+}
+
+export function getDailyLog(date: string): DailyLog | null {
+  return getDailyLogs()[date] ?? null;
+}
+
+export function saveDailyLog(entry: Omit<DailyLog, "date">, date = todayKey()) {
+  const logs = getDailyLogs();
+  logs[date] = { date, ...entry };
+  localStorage.setItem(DAILY_LOGS_KEY, JSON.stringify(logs));
+  window.dispatchEvent(new Event("daily-logs-updated"));
 }

@@ -4,6 +4,7 @@ import { useSwipeable } from "react-swipeable";
 import Dashboard from "./Dashboard";
 import Timeline from "./Timeline";
 import Data from "./Data";
+import Calendar from "./Calendar";
 import {
   addFoodItem,
   deleteFoodItem,
@@ -15,13 +16,14 @@ import {
 } from "./store";
 import "./style.css";
 
-type Page = "intake" | "dashboard" | "timeline" | "data";
+type Page = "intake" | "dashboard" | "timeline" | "calendar" | "data";
 
-const pages: Page[] = ["intake", "dashboard", "timeline", "data"];
+const pages: Page[] = ["intake", "dashboard", "timeline", "calendar", "data"];
 
 function pageFromPath(path: string): Page {
   if (path.startsWith("/dashboard")) return "dashboard";
   if (path.startsWith("/timeline")) return "timeline";
+  if (path.startsWith("/calendar")) return "calendar";
   if (path.startsWith("/data")) return "data";
   return "intake";
 }
@@ -161,6 +163,7 @@ export default function App() {
             {page === "intake" && "Intake"}
             {page === "dashboard" && "Dashboard"}
             {page === "timeline" && "Timeline"}
+            {page === "calendar" && "Calendar"}
           </h1>
         </div>
 
@@ -197,6 +200,18 @@ export default function App() {
               <path d="M4 19h16" />
               <path d="M4 15l4-4 4 2 4-6 4 5" />
               <path d="M4 9l4 2 4-5 4 6 4-3" />
+            </svg>
+          </button>
+          <button
+            className={`tab-btn ${page === "calendar" ? "active" : ""}`}
+            onClick={() => showPage("calendar")}
+            aria-label="Calendar"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="5" width="16" height="16" rx="2" />
+              <path d="M4 10h16" />
+              <path d="M8 3v4" />
+              <path d="M16 3v4" />
             </svg>
           </button>
           <button
@@ -508,6 +523,7 @@ export default function App() {
 
         {page === "dashboard" && <Dashboard />}
         {page === "timeline" && <Timeline />}
+        {page === "calendar" && <Calendar />}
         {page === "data" && <Data />}
       </main>
     </div>

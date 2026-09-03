@@ -804,3 +804,236 @@ select:focus {
     grid-template-columns: 1fr;
   }
 }
+
+:root {
+  --water: #3b82f6;
+}
+
+.water-card {
+  position: relative !important;
+  overflow: visible !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.water-card-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+  z-index: 10;
+}
+
+.icon-btn {
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  border-radius: 999px;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Force these two icons to render regardless of any global svg/button rules elsewhere */
+.icon-btn svg {
+  fill: none !important;
+  stroke: currentColor !important;
+  color: white !important;
+  stroke-width: 2 !important;
+  overflow: visible;
+}
+
+.water-donut {
+  position: relative;
+  width: 120px;
+  height: 120px;
+}
+
+.water-donut-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 14px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 14px), #000 calc(100% - 14px));
+}
+
+.water-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.water-bottle-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--water);
+}
+
+.water-bottle-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.water-bottle-btn strong {
+  font-size: 0.85rem;
+  margin-top: 2px;
+}
+
+.water-fraction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.goal-adjust {
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  border-radius: 4px;
+  width: 18px;
+  height: 18px;
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+}
+
+/* =========================
+   CALENDAR
+   ========================= */
+
+.calendar-page {
+  width: 100%;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.calendar-header h2 {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.calendar-header button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.calendar-header button:hover {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.calendar-dow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #777;
+}
+
+.calendar-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 48px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.65);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.calendar-cell:hover {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.calendar-cell.empty {
+  border: none;
+  background: transparent;
+  cursor: default;
+}
+
+.calendar-cell.selected {
+  background: #a63cff;
+  color: white;
+  border-color: #a63cff;
+}
+
+.calendar-cell.has-log {
+  font-weight: 700;
+}
+
+.log-dot {
+  position: absolute;
+  bottom: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a63cff;
+}
+
+.calendar-cell.selected .log-dot {
+  background: white;
+}
+
+.day-detail {
+  margin-top: 24px;
+  padding: 20px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.day-detail h3 {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+.day-detail p {
+  margin: 8px 0;
+}
+
+.day-detail ul {
+  margin-bottom: 0;
+  padding-left: 20px;
+}

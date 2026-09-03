@@ -8,9 +8,17 @@ import {
   getTargetCalories,
   removePlannedMeal,
   saveFoodLog,
+  saveDailyLog,
   setTargetCalories,
   type FoodItem,
   type PlannedMeal,
+  addWaterIncrement,
+  undoWaterIncrement,
+  resetWater,
+  getWaterOunces,
+  getWaterGoal,
+  setWaterGoal,
+  WATER_INCREMENT,
 } from "./store";
 
 function sumMeals(meals: PlannedMeal[]) {
@@ -35,6 +43,8 @@ export default function Dashboard() {
   const [meals, setMeals] = useState<PlannedMeal[]>(getPlannedMeals);
   const [normalPlanIds, setNormalPlanIds] = useState<string[]>(getNormalPlanIds);
   const [target, setTarget] = useState(getTargetCalories);
+  const [water, setWater] = useState(getWaterOunces);
+  const [waterGoal, setWaterGoalState] = useState(getWaterGoal);
 
   const [cheatItem, setCheatItem] = useState({
     name: "",
@@ -53,12 +63,17 @@ export default function Dashboard() {
       setMeals(getPlannedMeals());
       setNormalPlanIds(getNormalPlanIds());
       setTarget(getTargetCalories());
+      setWater(getWaterOunces());
+      setWaterGoalState(getWaterGoal());
     }
 
     window.addEventListener("meal-plan-updated", handleUpdate);
+    window.addEventListener("water-updated", handleUpdate);
 
-    return () =>
+    return () => {
       window.removeEventListener("meal-plan-updated", handleUpdate);
+      window.removeEventListener("water-updated", handleUpdate);
+    };
   }, []);
 
   const totals = useMemo(() => sumMeals(meals), [meals]);
@@ -87,6 +102,28 @@ export default function Dashboard() {
     ? (totals.carbs / macroTotal) * 100
     : 33.33;
 
+  const waterPercent = (water / waterGoal) * 100;
+  const waterFull = water >= waterGoal;
+
+  function handleAddWater() {
+    setWater(addWaterIncrement());
+  }
+
+  function handleUndoWater() {
+    setWater(undoWaterIncrement());
+  }
+
+  function handleResetWater() {
+    resetWater();
+    setWater(0);
+  }
+
+  function handleAdjustGoal(delta: number) {
+    const next = Math.max(WATER_INCREMENT, waterGoal + delta);
+    setWaterGoal(next);
+    setWaterGoalState(next);
+  }
+
   function updateTarget(delta: number) {
     const nextTarget = target + delta;
     setTarget(nextTarget);
@@ -94,7 +131,8 @@ export default function Dashboard() {
   }
 
   function handleSaveFoodLog() {
-    saveFoodLog();
+    saveDailyLog({ meals, totals, water, waterGoal });
+    saveFoodLog(); // your existing behavior, if you want to keep it doing whatever it does now
     alert("Today's food log saved!");
   }
 
@@ -202,6 +240,72 @@ export default function Dashboard() {
               <i className="fat" />
               F {totals.fat}g
             </span>
+          </div>
+        </article>
+        {/* Water gauge */}
+        <article className="gauge-card glider delay water-card">
+          <div className="water-card-actions">
+            <button
+              className="icon-btn"
+              onClick={handleUndoWater}
+              disabled={water === 0}
+              aria-label="Undo last water entry"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14">
+                <path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path d="M4 9h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            </button>
+            <button
+              className="icon-btn"
+              onClick={handleResetWater}
+              disabled={water === 0}
+              aria-label="Reset water intake"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14">
+                <path d="M3 12a9 9 0 1 1 3 6.7" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path d="M3 16v-4h4" fill="none" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="water-donut">
+            <div
+              className="water-donut-ring"
+              style={{
+                background: `conic-gradient(
+          var(--water, #3b82f6)
+          ${polarSlice(waterPercent)},
+          rgba(255,255,255,.3) 0
+        )`,
+              }}
+              aria-label={`${Math.round(waterPercent)} percent of water goal`}
+            />
+            <div className="water-donut-center">
+              <button
+                className="water-bottle-btn"
+                onClick={handleAddWater}
+                disabled={waterFull}
+                aria-label="Add 8 ounces of water"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" width="26" height="26">
+                  <path d="M9 2h6v3.5l2 2.5v12a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 20V8l2-2.5Z" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                  <line x1="7.5" y1="10" x2="16.5" y2="10" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+                <strong>8</strong>
+              </button>
+            </div>
+          </div>
+
+          <div className="gauge-caption">
+            <span>Water Intake</span>
+            <strong className="water-fraction">
+              {water} /
+              <button className="goal-adjust" onClick={() => handleAdjustGoal(-WATER_INCREMENT)} aria-label="Decrease water goal">−</button>
+              {waterGoal}
+              <button className="goal-adjust" onClick={() => handleAdjustGoal(WATER_INCREMENT)} aria-label="Increase water goal">+</button>
+              oz
+            </strong>
           </div>
         </article>
       </div>
@@ -411,8 +515,8 @@ export default function Dashboard() {
               <span>
                 {caloriesLeft < 0
                   ? `Trim ${Math.abs(
-                      caloriesLeft
-                    )} calories from another tile to stay under ${target}.`
+                    caloriesLeft
+                  )} calories from another tile to stay under ${target}.`
                   : `You can fit it and still keep ${caloriesLeft} calories available today.`}
               </span>
 
@@ -427,13 +531,13 @@ export default function Dashboard() {
         style={{ display: "flex", gap: "12px" }}
       >
 
-        <button 
-          className="save-btn" 
+        <button
+          className="save-btn"
           onClick={handleSaveFoodLog}
         >
           Save Food Log
         </button>
-        
+
         <button
           className="save-btn"
           onClick={resetFoodLog}
