@@ -3,6 +3,7 @@ import {
   addNormalPlanToToday,
   addPlannedMeal,
   getFoodItems,
+  getFoodLists,
   getNormalPlanIds,
   getPlannedMeals,
   getTargetCalories,
@@ -11,6 +12,7 @@ import {
   saveDailyLog,
   setTargetCalories,
   type FoodItem,
+  type FoodList,
   type PlannedMeal,
   addWaterIncrement,
   undoWaterIncrement,
@@ -40,6 +42,8 @@ function polarSlice(percent: number) {
 
 export default function Dashboard() {
   const [foods, setFoods] = useState<FoodItem[]>(getFoodItems);
+  const [foodLists, setFoodLists] = useState<FoodList[]>(getFoodLists);
+  const [selectedListId, setSelectedListId] = useState("");
   const [meals, setMeals] = useState<PlannedMeal[]>(getPlannedMeals);
   const [normalPlanIds, setNormalPlanIds] = useState<string[]>(getNormalPlanIds);
   const [target, setTarget] = useState(getTargetCalories);
@@ -60,6 +64,7 @@ export default function Dashboard() {
   useEffect(() => {
     function handleUpdate() {
       setFoods(getFoodItems());
+      setFoodLists(getFoodLists());
       setMeals(getPlannedMeals());
       setNormalPlanIds(getNormalPlanIds());
       setTarget(getTargetCalories());
@@ -77,6 +82,12 @@ export default function Dashboard() {
   }, []);
 
   const totals = useMemo(() => sumMeals(meals), [meals]);
+  const selectedList = foodLists.find((list) => list.id === selectedListId);
+  const visibleFoods = selectedList
+    ? selectedList.foodIds
+      .map((foodId) => foods.find((food) => food.id === foodId))
+      .filter((food): food is FoodItem => Boolean(food))
+    : [...foods].sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: "base" }));
 
   const projectedTotals = {
     calories: totals.calories + (Number(cheatItem.calories) || 0),
@@ -314,6 +325,16 @@ export default function Dashboard() {
       <div className="planner-tools glider slow">
 
         <label>
+          <span>Pick list</span>
+          <select value={selectedListId} onChange={(event) => setSelectedListId(event.target.value)}>
+            <option value="">All saved foods</option>
+            {foodLists.map((list) => (
+              <option key={list.id} value={list.id}>{list.name}</option>
+            ))}
+          </select>
+        </label>
+
+        <label>
           <span>Add to today</span>
 
           <select
@@ -332,7 +353,7 @@ export default function Dashboard() {
               Choose a saved food
             </option>
 
-            {foods.map((food) => (
+            {visibleFoods.map((food) => (
               <option
                 key={food.id}
                 value={food.id}

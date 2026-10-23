@@ -1,47 +1,35 @@
 import { useState } from "react";
+import { exportFoodItemsJson, getFoodItems, importFoodItemsJson } from "./store";
 
 export default function Data() {
   const [importStatus, setImportStatus] = useState("");
+  const [foodCount, setFoodCount] = useState(() => getFoodItems().length);
 
   function handleExport() {
-    const data = {
-      foods: localStorage.getItem("meal_tracker_food_items"),
-      dailyPlan: localStorage.getItem("meal_tracker_daily_plan"),
-      timeline: localStorage.getItem("meal_tracker_timeline"),
-      target: localStorage.getItem("meal_tracker_target_calories"),
-      normalPlan: localStorage.getItem("meal_tracker_normal_plan_ids"),
-    };
-
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const blob = new Blob([exportFoodItemsJson()], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "meal-tracker-backup.json";
-    a.click();
-
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "meal-tracker-food-items.json";
+    link.click();
     URL.revokeObjectURL(url);
   }
 
   function handleImport(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const data = JSON.parse(reader.result as string);
-        if (data.foods) localStorage.setItem("meal_tracker_food_items", data.foods);
-        if (data.dailyPlan) localStorage.setItem("meal_tracker_daily_plan", data.dailyPlan);
-        if (data.timeline) localStorage.setItem("meal_tracker_timeline", data.timeline);
-        if (data.target) localStorage.setItem("meal_tracker_target_calories", data.target);
-        if (data.normalPlan) localStorage.setItem("meal_tracker_normal_plan_ids", data.normalPlan);
-
-        window.dispatchEvent(new Event("meal-plan-updated"));
-        setImportStatus("Import successful!");
-      } catch (err) {
-        setImportStatus("Import failed: invalid file.");
+        const added = importFoodItemsJson(String(reader.result ?? ""));
+        setFoodCount(getFoodItems().length);
+        setImportStatus(`${added} food item${added === 1 ? "" : "s"} restored. Existing foods and logs were kept.`);
+      } catch {
+        setImportStatus("Import failed. Choose a valid meal-tracker food JSON file.");
       }
+      input.value = "";
     };
     reader.readAsText(file);
   }
@@ -50,20 +38,21 @@ export default function Data() {
     <section className="data-grid">
       <div className="panel-copy compact">
         <p className="section-label">Data management</p>
-        <h2>Export / Import</h2>
+        <h2>Food Library Backup</h2>
+        <p>Export all {foodCount} saved food items to JSON. Import restores missing items and keeps current foods and logs.</p>
       </div>
 
       <div className="data-actions">
         <button className="save-btn" onClick={handleExport}>
-          Export Data
+          Export Food Items JSON
         </button>
 
         <label className="import-btn">
-          Import Data
-          <input type="file" accept="application/json" onChange={handleImport} hidden />
+          Import Food Items JSON
+          <input type="file" accept="application/json,.json" onChange={handleImport} hidden />
         </label>
 
-        {importStatus && <p className="status">{importStatus}</p>}
+        {importStatus && <p className="status" role="status">{importStatus}</p>}
       </div>
     </section>
   );

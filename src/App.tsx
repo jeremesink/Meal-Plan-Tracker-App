@@ -7,12 +7,16 @@ import Data from "./Data";
 import Calendar from "./Calendar";
 import {
   addFoodItem,
+  addFoodList,
   deleteFoodItem,
   getFoodItems,
+  getFoodLists,
   getNormalPlanIds,
   toggleNormalPlanItem,
+  updateFoodListItems,
   updateFoodItem,
   type FoodItem,
+  type FoodList,
 } from "./store";
 import "./style.css";
 
@@ -37,14 +41,21 @@ export default function App() {
   const navigate = useNavigate();
   const [savedPulse, setSavedPulse] = useState(0);
   const [foods, setFoods] = useState<FoodItem[]>(getFoodItems);
+  const [foodLists, setFoodLists] = useState<FoodList[]>(getFoodLists);
   const [normalPlanIds, setNormalPlanIds] = useState<string[]>(getNormalPlanIds);
   const [editingFoodId, setEditingFoodId] = useState<string | null>(null);
   const [editFood, setEditFood] = useState<FoodItem | null>(null);
+  const [listFormId, setListFormId] = useState("");
+  const [listFormName, setListFormName] = useState("");
+  const [listFormFoodIds, setListFormFoodIds] = useState<string[]>([]);
+  const [listFormSortMode, setListFormSortMode] = useState<FoodList["sortMode"]>("manual");
+  const [draggedFoodId, setDraggedFoodId] = useState<string | null>(null);
   const page = pageFromPath(location.pathname);
 
   useEffect(() => {
     function handleUpdate() {
       setFoods(getFoodItems());
+      setFoodLists(getFoodLists());
       setNormalPlanIds(getNormalPlanIds());
     }
 
@@ -90,6 +101,7 @@ export default function App() {
       protein: Math.max(0, Number(editFood.protein) || 0),
       fiber: Math.max(0, Number(editFood.fiber) || 0),
       sugar: Math.max(0, Number(editFood.sugar) || 0),
+      listIds: editFood.listIds,
     });
 
     setEditingFoodId(null);
@@ -129,10 +141,82 @@ export default function App() {
       protein: cleanNumber(data.get("protein")),
       fiber: cleanNumber(data.get("fiber")),
       sugar: cleanNumber(data.get("sugar")),
+      listIds: data.get("listId") ? [String(data.get("listId"))] : [],
     });
 
     event.currentTarget.reset();
     setSavedPulse((value) => value + 1);
+  }
+
+  function handleAddList(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (listFormId) {
+      updateFoodListItems(listFormId, listFormFoodIds, listFormName, listFormSortMode);
+      return;
+    }
+
+    if (!listFormName.trim()) return;
+    addFoodList(listFormName, listFormFoodIds, listFormSortMode);
+    setListFormName("");
+    setListFormFoodIds([]);
+    setListFormSortMode("manual");
+  }
+
+  function selectListForEditing(listId: string) {
+    setListFormId(listId);
+    const list = foodLists.find((item) => item.id === listId);
+    setListFormName(list?.name ?? "");
+    setListFormFoodIds(list ? [...list.foodIds] : []);
+    setListFormSortMode(list?.sortMode ?? "manual");
+  }
+
+  function toggleListFood(foodId: string) {
+    setListFormFoodIds((current) => {
+      const next = current.includes(foodId)
+        ? current.filter((id) => id !== foodId)
+        : [...current, foodId];
+      return listFormSortMode === "alphabetical" ? sortFoodIdsAlphabetically(next) : next;
+    });
+  }
+
+  function sortFoodIdsAlphabetically(foodIds: string[]) {
+    const names = new Map(foods.map((food) => [food.id, food.name]));
+    return [...foodIds].sort((leftId, rightId) =>
+      (names.get(leftId) ?? "").localeCompare(names.get(rightId) ?? "", undefined, { sensitivity: "base" })
+    );
+  }
+
+  function changeListSortMode(sortMode: FoodList["sortMode"]) {
+    setListFormSortMode(sortMode);
+    if (sortMode === "alphabetical") {
+      setListFormFoodIds((current) => sortFoodIdsAlphabetically(current));
+    }
+  }
+
+  function reorderListFood(targetFoodId: string) {
+    if (!draggedFoodId || draggedFoodId === targetFoodId) return;
+    setListFormFoodIds((current) => {
+      const reordered = [...current];
+      const from = reordered.indexOf(draggedFoodId);
+      const to = reordered.indexOf(targetFoodId);
+      if (from < 0 || to < 0) return current;
+      reordered.splice(to, 0, ...reordered.splice(from, 1));
+      return reordered;
+    });
+    setListFormSortMode("manual");
+    setDraggedFoodId(null);
+  }
+
+  function moveListFood(foodId: string, direction: -1 | 1) {
+    setListFormFoodIds((current) => {
+      const from = current.indexOf(foodId);
+      const to = from + direction;
+      if (from < 0 || to < 0 || to >= current.length) return current;
+      const reordered = [...current];
+      [reordered[from], reordered[to]] = [reordered[to], reordered[from]];
+      return reordered;
+    });
+    setListFormSortMode("manual");
   }
 
   const handlers = useSwipeable({
@@ -147,6 +231,15 @@ export default function App() {
     () => (savedPulse ? "Saved to dashboard dropdown" : "Build your reusable foods"),
     [savedPulse]
   );
+  const alphabetizedFoods = [...foods].sort((left, right) =>
+    left.name.localeCompare(right.name, undefined, { sensitivity: "base" })
+  );
+  const orderedSelectedFoodIds = listFormSortMode === "alphabetical"
+    ? sortFoodIdsAlphabetically(listFormFoodIds)
+    : listFormFoodIds;
+  const selectedListFoods = orderedSelectedFoodIds
+    .map((id) => foods.find((food) => food.id === id))
+    .filter((food): food is FoodItem => Boolean(food));
 
   return (
     <div {...handlers} className="app-shell">
@@ -273,10 +366,117 @@ export default function App() {
                 <input name="sugar" type="text" min="0" step="0.1" inputMode="decimal" placeholder="8g" />
               </label>
 
+              <label className="wide-field">
+                <span>Add to list (optional)</span>
+                <select name="listId" defaultValue="">
+                  <option value="">No list</option>
+                  {foodLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+                </select>
+              </label>
+
               <button className="save-btn" type="submit">
                 Add food
               </button>
             </form>
+          </section>
+        )}
+
+        {page === "intake" && (
+          <section className="intake-panel list-panel glider delay">
+            <div className="panel-copy">
+              <p className="section-label">Organize your saved foods</p>
+              <h2>Add List</h2>
+            </div>
+
+            <form className="food-form" onSubmit={handleAddList}>
+              <label className="wide-field">
+                <span>Select a saved list to edit</span>
+                <select value={listFormId} onChange={(event) => selectListForEditing(event.target.value)}>
+                  <option value="">Create a new list</option>
+                  {foodLists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
+                </select>
+              </label>
+
+              <label className="wide-field">
+                <span>List name</span>
+                <input
+                  value={listFormName}
+                  onChange={(event) => setListFormName(event.target.value)}
+                  placeholder="Weekday lunches"
+                  autoComplete="off"
+                  required
+                />
+              </label>
+
+              <label className="wide-field">
+                <span>Food order</span>
+                <select value={listFormSortMode} onChange={(event) => changeListSortMode(event.target.value as FoodList["sortMode"])}>
+                  <option value="manual">Order entered / custom</option>
+                  <option value="alphabetical">Alphabetical</option>
+                </select>
+              </label>
+
+              <details className="food-picklist wide-field">
+                <summary>
+                  <span>{listFormId ? "Add or remove food items" : "Choose food items"}</span>
+                  <span className="food-picklist-count">{listFormFoodIds.length} selected</span>
+                </summary>
+                <div className="food-picklist-menu">
+                  {foods.length === 0 && <p className="empty-copy">Add food items first, then select them here.</p>}
+                  {alphabetizedFoods.map((food) => (
+                    <label className="plan-food-row" key={food.id}>
+                      <input
+                        type="checkbox"
+                        checked={listFormFoodIds.includes(food.id)}
+                        onChange={() => toggleListFood(food.id)}
+                      />
+                      <span>{food.name}</span>
+                      <strong>{food.calories} cal</strong>
+                    </label>
+                  ))}
+                </div>
+              </details>
+
+              <div className="selected-food-order wide-field">
+                <div className="selected-food-order-heading">
+                  <strong>List order</strong>
+                  <span>{listFormSortMode === "alphabetical" ? "Alphabetical" : "Drag items to reorder"}</span>
+                </div>
+                {selectedListFoods.length === 0 ? (
+                  <p className="empty-copy">No foods selected. You can save this list empty and add items later.</p>
+                ) : selectedListFoods.map((food, index) => (
+                  <div
+                    className={`list-order-row ${draggedFoodId === food.id ? "dragging" : ""}`}
+                    key={food.id}
+                    draggable
+                    onDragStart={() => setDraggedFoodId(food.id)}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={() => reorderListFood(food.id)}
+                    onDragEnd={() => setDraggedFoodId(null)}
+                  >
+                    <span className="drag-handle" aria-hidden="true">⠿</span>
+                    <span className="list-order-name">{food.name}</span>
+                    <div className="list-order-controls">
+                      <button type="button" onClick={() => moveListFood(food.id, -1)} disabled={index === 0} aria-label={`Move ${food.name} up`}>↑</button>
+                      <button type="button" onClick={() => moveListFood(food.id, 1)} disabled={index === selectedListFoods.length - 1} aria-label={`Move ${food.name} down`}>↓</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button className="save-btn" type="submit" disabled={!listFormName.trim()}>
+                {listFormId ? "Save list items" : "Create list"}
+              </button>
+            </form>
+
+            {foodLists.length > 0 && (
+              <div className="existing-food-lists" aria-label="Saved lists">
+                <h3>Saved Lists</h3>
+                {foodLists.map((list) => (
+                  <p key={list.id}><strong>{list.name}</strong> · {list.foodIds.length} food{list.foodIds.length === 1 ? "" : "s"}</p>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
@@ -425,6 +625,27 @@ export default function App() {
                             }
                           />
                         </label>
+
+                        <fieldset className="list-food-picker edit-list-picker">
+                          <legend>Food lists</legend>
+                          {foodLists.length === 0 && <p className="empty-copy">Create a list above to organize this food.</p>}
+                          {foodLists.map((list) => (
+                            <label className="plan-food-row" key={list.id}>
+                              <input
+                                type="checkbox"
+                                checked={editFood.listIds.includes(list.id)}
+                                onChange={(event) => setEditFood({
+                                  ...editFood,
+                                  listIds: event.target.checked
+                                    ? [...new Set([...editFood.listIds, list.id])]
+                                    : editFood.listIds.filter((id) => id !== list.id),
+                                })}
+                              />
+                              <span>{list.name}</span>
+                              <span>{editFood.listIds.includes(list.id) ? "In list" : ""}</span>
+                            </label>
+                          ))}
+                        </fieldset>
                       </div>
 
                       <div className="saved-food-actions">

@@ -9,6 +9,15 @@ export type FoodItem = {
   fiber: number;
   sugar: number;
   createdAt: string;
+  listIds: string[];
+};
+
+export type FoodList = {
+  id: string;
+  name: string;
+  foodIds: string[];
+  sortMode: "manual" | "alphabetical";
+  createdAt: string;
 };
 
 export type PlannedMeal = FoodItem & {
@@ -39,6 +48,7 @@ export type DailyLog = {
 };
 
 const FOOD_KEY = "meal_tracker_food_items";
+const FOOD_LISTS_KEY = "meal_tracker_food_lists";
 const PLAN_KEY = "meal_tracker_daily_plan";
 const TARGET_KEY = "meal_tracker_target_calories";
 const NORMAL_PLAN_KEY = "meal_tracker_normal_plan";
@@ -87,6 +97,7 @@ function normalizeFoodItem(item: Partial<FoodItem>): FoodItem {
     fiber: numeric(item.fiber),
     sugar: numeric(item.sugar),
     createdAt: item.createdAt || new Date().toISOString(),
+    listIds: Array.isArray(item.listIds) ? item.listIds.filter((id): id is string => typeof id === "string") : [],
   };
 }
 
@@ -94,13 +105,107 @@ export function getFoodItems(): FoodItem[] {
   return readJson<Partial<FoodItem>[]>(FOOD_KEY, []).map(normalizeFoodItem);
 }
 
+export function getFoodLists(): FoodList[] {
+  return readJson<Partial<FoodList>[]>(FOOD_LISTS_KEY, []).map((list) => ({
+    id: list.id || createId(),
+    name: String(list.name || "Untitled list"),
+    foodIds: Array.isArray(list.foodIds) ? list.foodIds.filter((id): id is string => typeof id === "string") : [],
+    sortMode: list.sortMode === "alphabetical" ? "alphabetical" : "manual",
+    createdAt: list.createdAt || new Date().toISOString(),
+  }));
+}
+
+export function addFoodList(name: string, foodIds: string[], sortMode: FoodList["sortMode"] = "manual") {
+  const foods = getFoodItems();
+  const validFoodIds = [...new Set(foodIds)].filter((id) => foods.some((food) => food.id === id));
+  const orderedFoodIds = sortMode === "alphabetical"
+    ? validFoodIds.sort((leftId, rightId) => (foods.find((food) => food.id === leftId)?.name ?? "").localeCompare(foods.find((food) => food.id === rightId)?.name ?? "", undefined, { sensitivity: "base" }))
+    : validFoodIds;
+  const list: FoodList = { id: createId(), name: name.trim(), foodIds: orderedFoodIds, sortMode, createdAt: new Date().toISOString() };
+  if (!list.name) return;
+
+  localStorage.setItem(FOOD_LISTS_KEY, JSON.stringify([...getFoodLists(), list]));
+  const nextFoods = foods.map((food) => orderedFoodIds.includes(food.id)
+    ? { ...food, listIds: [...new Set([...food.listIds, list.id])] }
+    : food);
+  localStorage.setItem(FOOD_KEY, JSON.stringify(nextFoods));
+  broadcast();
+}
+
+export function updateFoodListItems(listId: string, foodIds: string[], name: string, sortMode: FoodList["sortMode"]) {
+  const foods = getFoodItems();
+  const lists = getFoodLists();
+  const list = lists.find((item) => item.id === listId);
+  if (!list || !name.trim()) return;
+
+  const validFoodIds = [...new Set(foodIds)].filter((id) => foods.some((food) => food.id === id));
+  const orderedFoodIds = sortMode === "alphabetical"
+    ? validFoodIds.sort((leftId, rightId) => (foods.find((food) => food.id === leftId)?.name ?? "").localeCompare(foods.find((food) => food.id === rightId)?.name ?? "", undefined, { sensitivity: "base" }))
+    : validFoodIds;
+  localStorage.setItem(FOOD_LISTS_KEY, JSON.stringify(lists.map((item) =>
+    item.id === listId ? { ...item, name: name.trim(), foodIds: orderedFoodIds, sortMode } : item
+  )));
+  localStorage.setItem(FOOD_KEY, JSON.stringify(foods.map((food) => ({
+    ...food,
+    listIds: orderedFoodIds.includes(food.id)
+      ? [...new Set([...food.listIds, listId])]
+      : food.listIds.filter((id) => id !== listId),
+  }))));
+  broadcast();
+}
+
+export function exportFoodItemsJson(): string {
+  return JSON.stringify(getFoodItems(), null, 2);
+}
+
+export function importFoodItemsJson(json: string): number {
+  const parsed: unknown = JSON.parse(json);
+  const imported = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === "object" && "foods" in parsed && Array.isArray(parsed.foods)
+      ? parsed.foods
+      : null;
+
+  if (!imported || imported.some((item) => !item || typeof item !== "object" || typeof item.name !== "string" || !item.name.trim())) {
+    throw new Error("Choose a JSON food export containing a foods array.");
+  }
+
+  const existing = getFoodItems();
+  const existingIds = new Set(existing.map((food) => food.id));
+  const additions = (imported as Partial<FoodItem>[])
+    .map(normalizeFoodItem)
+    .filter((food) => !existingIds.has(food.id));
+
+  if (additions.length) {
+    localStorage.setItem(FOOD_KEY, JSON.stringify([...existing, ...additions]));
+    broadcast();
+  }
+
+  return additions.length;
+}
+
 export function addFoodItem(item: Omit<FoodItem, "id" | "createdAt">) {
+  const validListIds = [...new Set(item.listIds)].filter((id) => getFoodLists().some((list) => list.id === id));
   const nextItem: FoodItem = {
     ...item,
+    listIds: validListIds,
     id: createId(),
     createdAt: new Date().toISOString(),
   };
   localStorage.setItem(FOOD_KEY, JSON.stringify([...getFoodItems(), nextItem]));
+  if (validListIds.length) {
+    const allFoods = [...getFoodItems(), nextItem];
+    localStorage.setItem(FOOD_LISTS_KEY, JSON.stringify(getFoodLists().map((list) => {
+      if (!validListIds.includes(list.id)) return list;
+      const foodIds = [...new Set([...list.foodIds, nextItem.id])];
+      return {
+        ...list,
+        foodIds: list.sortMode === "alphabetical"
+          ? foodIds.sort((leftId, rightId) => (allFoods.find((food) => food.id === leftId)?.name ?? "").localeCompare(allFoods.find((food) => food.id === rightId)?.name ?? "", undefined, { sensitivity: "base" }))
+          : foodIds,
+      };
+    })));
+  }
   broadcast();
 }
 
@@ -115,11 +220,32 @@ export function updateFoodItem(
       ? {
           ...food,
           ...updates,
+          listIds: updates.listIds
+            ? [...new Set(updates.listIds)].filter((id) => getFoodLists().some((list) => list.id === id))
+            : food.listIds,
         }
       : food
   );
 
   localStorage.setItem(FOOD_KEY, JSON.stringify(next));
+  if (updates.listIds || updates.name) {
+    const updatedFood = next.find((food) => food.id === foodId);
+    if (updatedFood) {
+      localStorage.setItem(FOOD_LISTS_KEY, JSON.stringify(getFoodLists().map((list) => {
+        let foodIds = updates.listIds
+          ? updatedFood.listIds.includes(list.id)
+            ? [...new Set([...list.foodIds, foodId])]
+            : list.foodIds.filter((id) => id !== foodId)
+          : list.foodIds;
+        if (list.sortMode === "alphabetical") {
+          foodIds = foodIds.sort((leftId, rightId) =>
+            (next.find((food) => food.id === leftId)?.name ?? "").localeCompare(next.find((food) => food.id === rightId)?.name ?? "", undefined, { sensitivity: "base" })
+          );
+        }
+        return { ...list, foodIds };
+      })));
+    }
+  }
   broadcast();
 }
 
@@ -127,6 +253,10 @@ export function deleteFoodItem(foodId: string) {
   const next = getFoodItems().filter((food) => food.id !== foodId);
 
   localStorage.setItem(FOOD_KEY, JSON.stringify(next));
+  localStorage.setItem(FOOD_LISTS_KEY, JSON.stringify(getFoodLists().map((list) => ({
+    ...list,
+    foodIds: list.foodIds.filter((id) => id !== foodId),
+  }))));
 
   // Also remove it from the normal meal plan if it was selected there
   const normalPlanIds = getNormalPlanIds();
