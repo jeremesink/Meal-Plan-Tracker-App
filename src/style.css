@@ -647,6 +647,27 @@ select:focus {
   backdrop-filter: blur(24px);
 }
 
+.data-page { display: grid; gap: 18px; }
+.feature-requests-panel {
+  padding: clamp(22px, 5vw, 44px);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(24px);
+}
+.feature-request-form { display: grid; gap: 12px; margin: 18px 0; }
+.feature-request-form textarea { width: 100%; min-height: 100px; resize: vertical; }
+.feature-request-list { display: grid; gap: 10px; }
+.feature-request-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--glass-border); border-radius: 8px; background: rgba(255,255,255,.3); }
+.feature-request-check { display: flex; align-items: center; padding: 0; }
+.feature-request-check input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+.feature-request-copy p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.feature-request-copy:not(.expanded) p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.feature-expand-link { width: auto; min-height: 0; margin: 0; padding: 4px 2px; border: 0; color: #2875c7; background: transparent; box-shadow: none; font-size: 14px; font-weight: 650; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
+.feature-expand-link:hover { color: #18589c; }
+.clear-requests-btn { margin-top: 14px; }
+
 .data-actions {
   display: flex;
   flex-wrap: wrap;
@@ -713,14 +734,33 @@ select:focus {
   align-items: center;
   gap: 18px;
   min-height: 106px;
-  padding: 18px;
+  padding: 46px 18px 18px;
   border-radius: 8px;
+}
+.meal-tile .scale-controls { position: absolute; top: 10px; right: 14px; z-index: 4; display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+.meal-tile .scale-toggle { position: static; min-width: 86px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--accent-border); border-radius: 8px; color: var(--accent); background: rgba(220, 190, 255, .48); box-shadow: none; font-size: 14px; font-weight: 750; line-height: 1; white-space: nowrap; }
+.meal-tile .scale-toggle:hover { background: rgba(220, 190, 255, .72); }
+.meal-tile .scale-form { position: static; display: flex; align-items: center; gap: 7px; padding: 8px; border: 1px solid var(--accent-border); border-radius: 8px; background: rgba(248, 241, 255, .98); box-shadow: var(--shadow); }
+.scale-form label { display: flex; align-items: center; gap: 4px; }
+.scale-form input { width: 66px; min-height: 34px; padding: 0 7px; text-align: right; }
+.meal-tile .scale-form button { width: auto; min-width: 52px; min-height: 34px; margin: 0; padding: 4px 10px; align-self: center; border: 1px solid var(--accent-border); color: var(--accent); background: rgba(220, 190, 255, .48); box-shadow: none; font-size: 14px; line-height: 1; }
+
+@media (prefers-color-scheme: dark) {
+  .feature-expand-link { color: #82bcff; }
+  .feature-expand-link:hover { color: #acd3ff; }
+  .meal-tile .scale-toggle { background: rgba(110, 76, 142, .5); }
+  .meal-tile .scale-toggle:hover { background: rgba(110, 76, 142, .75); }
+  .meal-tile .scale-form { background: rgba(35, 29, 44, .98); }
+  .meal-tile .scale-form button { background: rgba(110, 76, 142, .5); }
 }
 
 .meal-tile p {
   color: var(--accent);
   font-weight: 750;
 }
+
+.water-log-tile { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 14px 18px; border-radius: 8px; color: var(--text-h); }
+.water-log-tile span { color: var(--accent); font-weight: 750; }
 
 .macro-strip {
   display: flex;
@@ -1031,6 +1071,7 @@ select:focus {
   flex-direction: column;
   align-items: center;
 }
+.water-reset-btn { margin-top: 8px; min-height: 32px; padding: 3px 10px; border: 1px solid var(--glass-border); border-radius: 8px; color: var(--text-h); background: rgba(255,255,255,.34); font-size: 12px; }
 
 .water-card-actions {
   position: absolute;
@@ -1070,8 +1111,8 @@ select:focus {
 
 .water-donut {
   position: relative;
-  width: 120px;
-  height: 120px;
+  width: 156px;
+  height: 156px;
 }
 
 .water-donut-ring {
@@ -1084,7 +1125,7 @@ select:focus {
 
 .water-donut-center {
   position: absolute;
-  inset: 0;
+  inset: 0 0 30px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1093,6 +1134,8 @@ select:focus {
 
 .water-bottle-btn {
   display: flex;
+  min-width: 82px;
+  min-height: 82px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -1100,7 +1143,21 @@ select:focus {
   border: none;
   cursor: pointer;
   color: var(--water);
+  border: 0;
+  border-radius: 18px;
+  background: rgba(255,255,255,.22);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  box-shadow: none;
+  transition: background .15s ease, transform .15s ease;
 }
+
+.water-bottle-btn:hover,
+.water-bottle-btn:focus,
+.water-bottle-btn:focus-visible { background: transparent; outline: none; box-shadow: none; }
+.water-bottle-btn:active { transform: scale(.96); }
+.water-bottle-btn svg { width: 40px; height: 40px; }
 
 .water-bottle-btn:disabled {
   cursor: default;
@@ -1108,26 +1165,61 @@ select:focus {
 }
 
 .water-bottle-btn strong {
-  font-size: 0.85rem;
+  font-size: 1rem;
   margin-top: 2px;
 }
 
-.water-fraction {
+.water-dose-controls { position: absolute; right: 0; bottom: 30px; left: 0; z-index: 3; display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+.water-dose-controls strong { min-width: 44px; color: var(--water); text-align: center; font-size: .95rem; }
+.dose-adjust { display: inline-flex; width: auto; height: auto; min-height: 26px; align-items: center; justify-content: center; padding: 0 1px; border: 0; border-radius: 0; color: var(--water); background: transparent; box-shadow: none; font-size: 1rem; line-height: 1; }
+.dose-adjust:disabled { opacity: .4; cursor: default; }
+.water-metrics { display: grid; width: 100%; gap: 8px; margin-top: 8px; }
+.water-metric-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; width: 100%; color: var(--text-h); }
+.water-metric-label { font-weight: 650; }
+.water-intake-controls,
+.water-goal-controls {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.water-intake-controls strong,
+.water-goal-controls strong { width: 72px; min-width: 72px; color: var(--accent); text-align: center; }
+.water-intake-controls strong { font-size: 1.1rem; }
+.water-step-btn {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--accent-border);
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-bg);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.water-step-btn:disabled { opacity: .4; cursor: default; }
+.goal-adjust {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
 
 .goal-adjust {
-  background: rgba(255, 255, 255, 0.15);
-  border: none;
-  border-radius: 4px;
-  width: 18px;
-  height: 18px;
-  font-size: 0.75rem;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 1rem;
   line-height: 1;
   cursor: pointer;
-  color: inherit;
+  color: var(--accent);
 }
 
 /* =========================

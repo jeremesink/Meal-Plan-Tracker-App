@@ -8,6 +8,7 @@ import {
   getPlannedMeals,
   getTargetCalories,
   removePlannedMeal,
+  scalePlannedMeal,
   saveFoodLog,
   saveDailyLog,
   setTargetCalories,
@@ -20,6 +21,8 @@ import {
   getWaterOunces,
   getWaterGoal,
   setWaterGoal,
+  getWaterStep,
+  setWaterStep,
   WATER_INCREMENT,
 } from "./store";
 
@@ -49,6 +52,20 @@ export default function Dashboard() {
   const [target, setTarget] = useState(getTargetCalories);
   const [water, setWater] = useState(getWaterOunces);
   const [waterGoal, setWaterGoalState] = useState(getWaterGoal);
+  const [waterStep, setWaterStepState] = useState(getWaterStep);
+  const [scaleOpenIndex, setScaleOpenIndex] = useState<number | null>(null);
+  const [scalePercent, setScalePercent] = useState("100");
+
+  useEffect(() => {
+    if (scaleOpenIndex === null) return;
+    function closeScaleOnOutsideClick(event: PointerEvent) {
+      if (event.target instanceof Element && !event.target.closest(".scale-controls")) {
+        setScaleOpenIndex(null);
+      }
+    }
+    document.addEventListener("pointerdown", closeScaleOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeScaleOnOutsideClick);
+  }, [scaleOpenIndex]);
 
   const [cheatItem, setCheatItem] = useState({
     name: "",
@@ -70,6 +87,7 @@ export default function Dashboard() {
       setTarget(getTargetCalories());
       setWater(getWaterOunces());
       setWaterGoalState(getWaterGoal());
+      setWaterStepState(getWaterStep());
     }
 
     window.addEventListener("meal-plan-updated", handleUpdate);
@@ -114,7 +132,6 @@ export default function Dashboard() {
     : 33.33;
 
   const waterPercent = (water / waterGoal) * 100;
-  const waterFull = water >= waterGoal;
 
   function handleAddWater() {
     setWater(addWaterIncrement());
@@ -133,6 +150,12 @@ export default function Dashboard() {
     const next = Math.max(WATER_INCREMENT, waterGoal + delta);
     setWaterGoal(next);
     setWaterGoalState(next);
+  }
+
+  function handleAdjustWaterStep(delta: number) {
+    const next = Math.max(1, Math.min(64, waterStep + delta));
+    setWaterStep(next);
+    setWaterStepState(next);
   }
 
   function updateTarget(delta: number) {
@@ -255,31 +278,6 @@ export default function Dashboard() {
         </article>
         {/* Water gauge */}
         <article className="gauge-card glider delay water-card">
-          <div className="water-card-actions">
-            <button
-              className="icon-btn"
-              onClick={handleUndoWater}
-              disabled={water === 0}
-              aria-label="Undo last water entry"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14">
-                <path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" strokeWidth="2" />
-                <path d="M4 9h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" strokeWidth="2" />
-              </svg>
-            </button>
-            <button
-              className="icon-btn"
-              onClick={handleResetWater}
-              disabled={water === 0}
-              aria-label="Reset water intake"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true" width="14" height="14">
-                <path d="M3 12a9 9 0 1 1 3 6.7" fill="none" stroke="currentColor" strokeWidth="2" />
-                <path d="M3 16v-4h4" fill="none" stroke="currentColor" strokeWidth="2" />
-              </svg>
-            </button>
-          </div>
-
           <div className="water-donut">
             <div
               className="water-donut-ring"
@@ -295,29 +293,42 @@ export default function Dashboard() {
             <div className="water-donut-center">
               <button
                 className="water-bottle-btn"
+                type="button"
                 onClick={handleAddWater}
-                disabled={waterFull}
-                aria-label="Add 8 ounces of water"
+                aria-label={`Add ${waterStep} ounces of water`}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true" width="26" height="26">
+                <svg viewBox="0 0 24 24" aria-hidden="true" width="40" height="40">
                   <path d="M9 2h6v3.5l2 2.5v12a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 20V8l2-2.5Z" fill="none" stroke="currentColor" strokeWidth="1.5" />
                   <line x1="7.5" y1="10" x2="16.5" y2="10" stroke="currentColor" strokeWidth="1.5" />
                 </svg>
-                <strong>8</strong>
               </button>
+            </div>
+            <div className="water-dose-controls" role="group" aria-label="Bottle pour amount">
+              <button className="dose-adjust" type="button" onClick={() => handleAdjustWaterStep(-1)} disabled={waterStep <= 1} aria-label="Decrease bottle amount by one ounce">−</button>
+              <strong>{waterStep} oz</strong>
+              <button className="dose-adjust" type="button" onClick={() => handleAdjustWaterStep(1)} disabled={waterStep >= 64} aria-label="Increase bottle amount by one ounce">+</button>
             </div>
           </div>
 
-          <div className="gauge-caption">
-            <span>Water Intake</span>
-            <strong className="water-fraction">
-              {water} /
-              <button className="goal-adjust" onClick={() => handleAdjustGoal(-WATER_INCREMENT)} aria-label="Decrease water goal">−</button>
-              {waterGoal}
-              <button className="goal-adjust" onClick={() => handleAdjustGoal(WATER_INCREMENT)} aria-label="Increase water goal">+</button>
-              oz
-            </strong>
+          <div className="water-metrics">
+            <div className="water-metric-row">
+              <span className="water-metric-label">Water Intake</span>
+              <div className="water-intake-controls">
+                <button className="water-step-btn" onClick={handleUndoWater} disabled={water === 0} aria-label={`Decrease water intake by ${waterStep} ounces`}>−</button>
+                <strong>{water} oz</strong>
+                <button className="water-step-btn" onClick={handleAddWater} aria-label={`Increase water intake by ${waterStep} ounces`}>+</button>
+              </div>
+            </div>
+            <div className="water-metric-row">
+              <span className="water-metric-label">Goal</span>
+              <div className="water-goal-controls">
+                <button className="goal-adjust" onClick={() => handleAdjustGoal(-WATER_INCREMENT)} aria-label="Decrease water goal">−</button>
+                <strong>{waterGoal} oz</strong>
+                <button className="goal-adjust" onClick={() => handleAdjustGoal(WATER_INCREMENT)} aria-label="Increase water goal">+</button>
+              </div>
+            </div>
           </div>
+          <button className="water-reset-btn" type="button" onClick={handleResetWater} disabled={water === 0}>Reset water intake</button>
         </article>
       </div>
 
@@ -358,7 +369,7 @@ export default function Dashboard() {
                 key={food.id}
                 value={food.id}
               >
-                {food.name} - {food.calories} cal
+                {food.name} - {food.calories} cal{food.servingSize ? ` (${food.servingSize})` : ""}
               </option>
             ))}
           </select>
@@ -571,6 +582,11 @@ export default function Dashboard() {
       {/* Meal tiles */}
       <div className="meal-tiles">
 
+        <article className="water-log-tile glider" aria-label="Water intake for today's food log">
+          <strong>Water intake</strong>
+          <span>{water} / {waterGoal} oz</span>
+        </article>
+
         {meals.length === 0 && (
           <p className="empty-state glider">
             Foods selected from the dropdown will glide here.
@@ -586,6 +602,32 @@ export default function Dashboard() {
             }}
           >
 
+            <div className="scale-controls">
+              <button
+                className="scale-toggle"
+                type="button"
+                onClick={() => {
+                  setScalePercent("100");
+                  setScaleOpenIndex((current) => current === index ? null : index);
+                }}
+                aria-expanded={scaleOpenIndex === index}
+              >Scale It</button>
+              {scaleOpenIndex === index && (
+                <form className="scale-form" onSubmit={(event) => {
+                  event.preventDefault();
+                  scalePlannedMeal(index, Math.max(0, Math.min(500, Number(scalePercent))));
+                  setMeals(getPlannedMeals());
+                  setScaleOpenIndex(null);
+                }}>
+                  <label>
+                    <span className="sr-only">Serving percentage</span>
+                    <input type="number" min="0" max="500" step="any" required value={scalePercent} onChange={(event) => setScalePercent(event.target.value)} />
+                    <span>%</span>
+                  </label>
+                  <button type="submit" className="secondary-btn">Set</button>
+                </form>
+              )}
+            </div>
             <div>
               <h3>{meal.name}</h3>
               <p>{meal.servingSize}</p>
@@ -628,7 +670,6 @@ export default function Dashboard() {
                 <path d="m6 6 12 12" />
               </svg>
             </button>
-
           </article>
         ))}
 

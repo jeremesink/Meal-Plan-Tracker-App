@@ -32,6 +32,8 @@ export type TimelineEntry = {
 
 export type FoodLogEntry = {
   date: string;
+  water?: number;
+  waterGoal?: number;
   calories: number;
   protein: number;
   carbs: number;
@@ -56,6 +58,7 @@ const TIMELINE_KEY = "meal_tracker_timeline";
 const FOOD_LOG_KEY = "meal_tracker_food_logs";
 const WATER_KEY = "water_intake_ounces";
 const WATER_GOAL_KEY = "water_goal_ounces";
+const WATER_STEP_KEY = "water_intake_step_ounces";
 const DEFAULT_WATER_GOAL = 80;
 const WATER_INCREMENT = 8;
 const DAILY_LOGS_KEY = "daily_logs";
@@ -307,6 +310,36 @@ export function removePlannedMeal(indexToRemove: number) {
   setPlannedMeals(getPlannedMeals().filter((_, index) => index !== indexToRemove));
 }
 
+export function scalePlannedMeal(indexToScale: number, percent: number) {
+  const factor = Math.max(0, Math.min(500, Number.isFinite(percent) ? percent : 100)) / 100;
+  const meals = getPlannedMeals();
+  const meal = meals[indexToScale];
+  if (!meal) return;
+  const scaled = { ...meal };
+  for (const field of ["calories", "fat", "carbs", "protein", "fiber", "sugar"] as const) {
+    scaled[field] = Math.round(meal[field] * factor * 10) / 10;
+  }
+  if (meal.servingSize.trim()) {
+    const servingMatch = meal.servingSize.match(/^(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?)(.*)$/);
+    const amount = servingMatch?.[1] ?? "";
+    const remainder = servingMatch?.[2] ?? "";
+    const numericAmount = amount.includes("/")
+      ? amount.trim().split(/\s+/).reduce((sum, part) => {
+          if (!part.includes("/")) return sum + Number(part);
+          const [numerator, denominator] = part.split("/").map(Number);
+          return sum + (denominator ? numerator / denominator : 0);
+        }, 0)
+      : Number(amount);
+    if (servingMatch) {
+      const scaledAmount = Math.round(numericAmount * factor * 100) / 100;
+      scaled.servingSize = `${Number(scaledAmount.toFixed(2))}${remainder}`;
+    } else {
+      scaled.servingSize = `${Number(factor.toFixed(2))} × ${meal.servingSize}`;
+    }
+  }
+  setPlannedMeals(meals.map((current, index) => index === indexToScale ? scaled : current));
+}
+
 export function getTargetCalories(): number {
   return Math.max(800, Number(readJson<number>(TARGET_KEY, 2200)) || 2200);
 }
@@ -394,6 +427,8 @@ export function saveFoodLog() {
 
   const entry: FoodLogEntry = {
     date: todayKey(),
+    water: getWaterOunces(),
+    waterGoal: getWaterGoal(),
     calories: meals.reduce((total, meal) => total + meal.calories, 0),
     protein: meals.reduce((total, meal) => total + meal.protein, 0),
     carbs: meals.reduce((total, meal) => total + meal.carbs, 0),
@@ -427,24 +462,34 @@ export function getWaterGoal(): number {
   return stored ? Number(stored) : DEFAULT_WATER_GOAL;
 }
 
+export function getWaterStep(): number {
+  const stored = Number(localStorage.getItem(WATER_STEP_KEY));
+  return Number.isFinite(stored) && stored >= 1 ? Math.min(64, stored) : WATER_INCREMENT;
+}
+
+export function setWaterStep(step: number): void {
+  const safeStep = Math.max(1, Math.min(64, Math.round(Number(step) || 1)));
+  localStorage.setItem(WATER_STEP_KEY, String(safeStep));
+  window.dispatchEvent(new Event("water-updated"));
+}
+
 export function setWaterGoal(goal: number): void {
   const safeGoal = Math.max(WATER_INCREMENT, goal);
   localStorage.setItem(WATER_GOAL_KEY, String(safeGoal));
   window.dispatchEvent(new Event("water-updated"));
 }
 
-export function addWaterIncrement(): number {
+export function addWaterIncrement(increment = getWaterStep()): number {
   const current = getWaterOunces();
-  const goal = getWaterGoal();
-  const next = Math.min(current + WATER_INCREMENT, goal);
+  const next = current + Math.max(1, Number(increment) || 1);
   localStorage.setItem(WATER_KEY, String(next));
   window.dispatchEvent(new Event("water-updated"));
   return next;
 }
 
-export function undoWaterIncrement(): number {
+export function undoWaterIncrement(increment = getWaterStep()): number {
   const current = getWaterOunces();
-  const next = Math.max(current - WATER_INCREMENT, 0);
+  const next = Math.max(current - Math.max(1, Number(increment) || 1), 0);
   localStorage.setItem(WATER_KEY, String(next));
   window.dispatchEvent(new Event("water-updated"));
   return next;
