@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { exportFoodItemsJson, getFoodItems, importFoodItemsJson } from "./store";
+import { exportTrackerDataJson, getFoodItems, importFoodItemsJson } from "./store";
 
 export default function Data() {
   const [importStatus, setImportStatus] = useState("");
@@ -26,11 +26,11 @@ export default function Data() {
   }
 
   function handleExport() {
-    const blob = new Blob([exportFoodItemsJson()], { type: "application/json" });
+    const blob = new Blob([exportTrackerDataJson()], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "meal-tracker-food-items.json";
+    link.download = "meal-tracker-full-backup.json";
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -59,13 +59,13 @@ export default function Data() {
     <div className="data-grid">
       <div className="panel-copy compact">
         <p className="section-label">Data management</p>
-        <h2>Food Library Backup</h2>
-        <p>Export all {foodCount} saved food items to JSON. Import restores missing items and keeps current foods and logs.</p>
+        <h2>Full Data Backup</h2>
+        <p>Export all {foodCount} saved foods, lists, dated calendar logs, planned meals, timeline entries, water settings, and other Macro Mate data. The JSON backup can be imported into TraqIt.</p>
       </div>
 
       <div className="data-actions">
         <button className="save-btn" onClick={handleExport}>
-          Export Food Items JSON
+          Export Full Data JSON
         </button>
 
         <label className="import-btn">

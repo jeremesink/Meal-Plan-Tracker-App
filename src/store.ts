@@ -62,6 +62,20 @@ const WATER_STEP_KEY = "water_intake_step_ounces";
 const DEFAULT_WATER_GOAL = 80;
 const WATER_INCREMENT = 8;
 const DAILY_LOGS_KEY = "daily_logs";
+const TRACKER_DATA_KEYS = [
+  FOOD_KEY,
+  FOOD_LISTS_KEY,
+  PLAN_KEY,
+  TARGET_KEY,
+  NORMAL_PLAN_KEY,
+  TIMELINE_KEY,
+  FOOD_LOG_KEY,
+  WATER_KEY,
+  WATER_GOAL_KEY,
+  WATER_STEP_KEY,
+  DAILY_LOGS_KEY,
+  "meal_tracker_feature_requests",
+] as const;
 
 function readJson<T>(key: string, fallback: T): T {
   const raw = localStorage.getItem(key);
@@ -159,6 +173,25 @@ export function updateFoodListItems(listId: string, foodIds: string[], name: str
 
 export function exportFoodItemsJson(): string {
   return JSON.stringify(getFoodItems(), null, 2);
+}
+
+export function exportTrackerDataJson(): string {
+  const meals = Object.fromEntries(TRACKER_DATA_KEYS.map((key) => {
+    const stored = localStorage.getItem(key);
+    if (stored === null) return [key, null];
+    try {
+      return [key, JSON.parse(stored) as unknown];
+    } catch {
+      return [key, stored];
+    }
+  }));
+
+  return JSON.stringify({
+    format: "track-it-data",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    apps: { meals },
+  }, null, 2);
 }
 
 export function importFoodItemsJson(json: string): number {
